@@ -3,7 +3,8 @@ import { Capacitor } from "@capacitor/core";
 import type { AuthChangeEvent, SupabaseClient, User } from "@supabase/supabase-js";
 import { getSupabase } from "@/lib/auth/supabase";
 import { listenForNativeCallback } from "@/lib/auth/google";
-import { syncPort } from "@/lib/finance/store";
+import { actions, syncPort } from "@/lib/finance/store";
+import { TEST_FLAG, TEST_OWNER, testModeDecision } from "./test-mode";
 import { createSyncEngine, SYNC_KEYS, type SyncEngine, type SyncInfo } from "./engine";
 import { supabaseRemote } from "./supabase-remote";
 import { projectUrl } from "@/lib/auth/project-url";
@@ -46,6 +47,8 @@ const canSync = () => session.auth === "signedIn" && session.sync === "ready";
 export function initAppSession() {
   if (started || typeof window === "undefined") return;
   started = true;
+  // DEV is false in every build, so this branch and its module are dropped from the APK and Vercel.
+  if (import.meta.env.DEV && startTestMode()) return;
   const db = getSupabase();
   if (!db) return setSession({ auth: "misconfigured" });
   // A returning user whose data is already on this phone opens at once. Supabase's first event can take ~25 s
@@ -62,6 +65,30 @@ export function initAppSession() {
   if (Capacitor.isNativePlatform()) {
     listenForNativeCallback(db).catch((err) => console.warn("[auth]", err));
   }
+}
+
+/** Local test mode (see test-mode.ts): a fake signed-in user, sample data, no engine, so nothing is uploaded. */
+function startTestMode(): boolean {
+  const d = testModeDecision({
+    dev: true,
+    native: Capacitor.isNativePlatform(),
+    hostname: location.hostname,
+    search: location.search,
+    flagged: sessionStorage.getItem(TEST_FLAG) === "1",
+    owner: localStorage.getItem(SYNC_KEYS.owner),
+  });
+  if (d.flag === "set") sessionStorage.setItem(TEST_FLAG, "1");
+  if (d.flag === "clear") sessionStorage.removeItem(TEST_FLAG);
+  if (d.refused) console.warn("[test-mode]", d.refused);
+  if (!d.on) return false;
+  localStorage.setItem(SYNC_KEYS.owner, TEST_OWNER);
+  if (!syncPort.getState().prefs.onboarded) {
+    actions.loadDemo();
+    actions.setPrefs({ onboarded: true, name: "Test" });
+  }
+  const user = { id: TEST_OWNER, email: "test@localhost", app_metadata: {}, user_metadata: { full_name: "Local test" }, aud: "local", created_at: "" } as User;
+  setSession({ auth: "signedIn", user, sync: "ready" });
+  return true;
 }
 
 /**
