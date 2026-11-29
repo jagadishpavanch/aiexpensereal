@@ -7,7 +7,7 @@ import {
 import { TrendingDown, TrendingUp, Repeat } from "lucide-react";
 import { useFinance } from "@/lib/finance/store";
 import { anomalies, budgetStatus, byCategory, dailySeries, inMonth, monthlySeries, topMerchants, totals } from "@/lib/finance/calc";
-import { compactINR } from "@/lib/finance/format";
+import { compactINR, ordinal } from "@/lib/finance/format";
 import { Amount, CategoryIcon, ChartTip, DemoBadge, Empty, PageTitle, Panel, RollingAmount } from "@/components/app/bits";
 import { RangeChart } from "@/components/app/range-chart";
 import { MoneyCalendar } from "@/components/app/money-calendar";
@@ -207,9 +207,12 @@ function Insights() {
             <ul className="space-y-2.5">
               {recurring.map((r) => (
                 <li key={r.merchant} className="flex items-center gap-3 text-sm">
-                  <Repeat className="size-4 text-muted-foreground" /><span className="flex-1 font-medium">{r.merchant}</span>
-                  <span className="text-xs text-muted-foreground">Monthly · around the {new Date(r.date).getDate()}th</span>
-                  <Amount value={r.amount} type={r.type} />
+                  <Repeat className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{r.merchant}</span>
+                    <span className="block text-xs text-muted-foreground">Monthly · around the {ordinal(new Date(r.date).getDate())}</span>
+                  </span>
+                  <Amount value={r.amount} type={r.type} className="shrink-0 whitespace-nowrap" />
                 </li>
               ))}
             </ul>
